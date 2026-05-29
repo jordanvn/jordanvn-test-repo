@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo App</title>
+  <style>
+    /* Reset and base layout */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      background-color: #f5f5f5;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    /* App container */
+    .app-container {
+      max-width: 600px;
+      margin: 0 auto;
+      background-color: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+    }
+
+    /* Header */
+    .app-header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .app-header h1 {
+      font-size: 1.8rem;
+      color: #2c3e50;
+    }
+
+    /* Error notification area */
+    .error-area {
+      margin-bottom: 1rem;
+    }
+
+    .error-message {
+      background-color: #fee2e2;
+      border: 1px solid #fca5a5;
+      border-radius: 4px;
+      padding: 0.75rem 1rem;
+      color: #dc2626;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      animation: fadeIn 0.2s ease-in;
+    }
+
+    .error-message .dismiss-btn {
+      background: none;
+      border: none;
+      color: #dc2626;
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 0 0.25rem;
+      line-height: 1;
+    }
+
+    .error-message .dismiss-btn:hover {
+      color: #991b1b;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Form / Input area */
+    .todo-form {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .todo-form input[type="text"] {
+      flex: 1;
+      padding: 0.6rem 0.75rem;
+      font-size: 1rem;
+      border: 2px solid #e2e8f0;
+      border-radius: 4px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .todo-form input[type="text"]:focus {
+      border-color: #3b82f6;
+    }
+
+    .todo-form button[type="submit"] {
+      padding: 0.6rem 1.2rem;
+      font-size: 1rem;
+      background-color: #3b82f6;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.2s;
+      white-space: nowrap;
+    }
+
+    .todo-form button[type="submit"]:hover {
+      background-color: #2563eb;
+    }
+
+    .todo-form button[type="submit"]:active {
+      background-color: #1d4ed8;
+    }
+
+    /* Todo list */
+    .todo-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .todo-list li {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 0.5rem;
+      border-bottom: 1px solid #f1f5f9;
+      transition: background-color 0.15s;
+    }
+
+    .todo-list li:hover {
+      background-color: #f8fafc;
+    }
+
+    .todo-list li:last-child {
+      border-bottom: none;
+    }
+
+    /* Checkbox */
+    .todo-list li input[type="checkbox"] {
+      width: 1.2rem;
+      height: 1.2rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      accent-color: #3b82f6;
+    }
+
+    /* Todo title label */
+    .todo-list li .todo-title {
+      flex: 1;
+      font-size: 1rem;
+      word-break: break-word;
+      cursor: default;
+    }
+
+    /* Strikethrough for completed items */
+    .todo-list li.completed .todo-title {
+      text-decoration: line-through;
+      color: #9ca3af;
+    }
+
+    /* Edit mode input */
+    .todo-list li .edit-input {
+      flex: 1;
+      padding: 0.4rem 0.6rem;
+      font-size: 1rem;
+      border: 2px solid #3b82f6;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    /* Delete button */
+    .todo-list li .delete-btn {
+      background: none;
+      border: none;
+      color: #ef4444;
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      line-height: 1;
+      opacity: 0.6;
+      transition: opacity 0.2s;
+      flex-shrink: 0;
+    }
+
+    .todo-list li .delete-btn:hover {
+      opacity: 1;
+      background-color: #fee2e2;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1>Todo App</h1>
+    </header>
+
+    <div class="error-area" id="error-area"></div>
+
+    <form class="todo-form" id="todo-form">
+      <input type="text" id="todo-input" placeholder="What needs to be done?" aria-label="New todo item">
+      <button type="submit">Add</button>
+    </form>
+
+    <ul class="todo-list" id="todo-list"></ul>
+  </div>
+
+  <script>
+    const TodoStore = {
+      STORAGE_KEY: 'todo-app-items',
+      items: [],
+
+      /**
+       * Serialize items array to JSON string.
+       * @param {Array} items - Array of TodoItem objects
+       * @returns {string} JSON string representation
+       */
+      serialize(items) {
+        return JSON.stringify(items);
+      },
+
+      /**
+       * Validate and parse stored JSON data.
+       * Must be a valid JSON array of objects each containing:
+       * id (string), title (string), completed (boolean), createdAt (string).
+       * Returns empty array if invalid.
+       * @param {string} raw - Raw JSON string from localStorage
+       * @returns {Array} Parsed array of TodoItem objects, or empty array if invalid
+       */
+      parseStoredData(raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) {
+            return [];
+          }
+          for (let i = 0; i < parsed.length; i++) {
+            const item = parsed[i];
+            if (
+              item === null ||
+              typeof item !== 'object' ||
+              Array.isArray(item) ||
+              typeof item.id !== 'string' ||
+              typeof item.title !== 'string' ||
+              typeof item.completed !== 'boolean' ||
+              typeof item.createdAt !== 'string'
+            ) {
+              return [];
+            }
+          }
+          return parsed;
+        } catch (e) {
+          return [];
+        }
+      },
+
+      /**
+       * Load todos from localStorage, handling corrupt data gracefully.
+       * If data is corrupt or missing, initializes with empty array and overwrites storage.
+       * @returns {Array} The loaded items array
+       */
+      load() {
+        const raw = localStorage.getItem(this.STORAGE_KEY);
+        if (raw === null) {
+          this.items = [];
+          return this.items;
+        }
+        const parsed = this.parseStoredData(raw);
+        if (parsed.length === 0 && raw !== '[]') {
+          // Data was corrupt or invalid — overwrite with empty array
+          this.items = [];
+          localStorage.setItem(this.STORAGE_KEY, this.serialize(this.items));
+        } else {
+          this.items = parsed;
+        }
+        return this.items;
+      },
+
+      /**
+       * Save current items to localStorage.
+       * @returns {boolean} true on success, false on failure
+       */
+      save() {
+        try {
+          localStorage.setItem(this.STORAGE_KEY, this.serialize(this.items));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      },
+
+      /**
+       * Create a new todo item.
+       * Validates non-empty title after trim, truncates to 256 chars,
+       * generates unique id, sets completed=false and createdAt timestamp.
+       * Rolls back on save failure.
+       * @param {string} title - The todo title
+       * @returns {Object|null} The created TodoItem, or null on failure
+       */
+      add(title) {
+        if (typeof title !== 'string') return null;
+        const trimmed = title.trim();
+        if (trimmed.length === 0) return null;
+        const truncated = trimmed.substring(0, 256);
+
+        // Generate unique id with fallback
+        let id;
+        try {
+          id = crypto.randomUUID();
+        } catch (e) {
+          id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+            const r = Math.random() * 16 | 0;
+            const v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+          });
+        }
+
+        const item = {
+          id: id,
+          title: truncated,
+          completed: false,
+          createdAt: new Date().toISOString()
+        };
+
+        this.items.push(item);
+
+        if (!this.save()) {
+          // Roll back: remove the item we just pushed
+          this.items.pop();
+          return null;
+        }
+
+        return item;
+      },
+
+      /**
+       * Update a todo item's title by id.
+       * Validates non-empty after trim, truncates to 256 chars.
+       * Rolls back on save failure.
+       * @param {string} id - The todo item id
+       * @param {string} newTitle - The new title
+       * @returns {boolean} true on success, false on failure
+       */
+      updateTitle(id, newTitle) {
+        if (typeof newTitle !== 'string') return false;
+        const trimmed = newTitle.trim();
+        if (trimmed.length === 0) return false;
+        const truncated = trimmed.substring(0, 256);
+
+        const item = this.items.find(function(i) { return i.id === id; });
+        if (!item) return false;
+
+        const oldTitle = item.title;
+        item.title = truncated;
+
+        if (!this.save()) {
+          // Roll back: restore old title
+          item.title = oldTitle;
+          return false;
+        }
+
+        return true;
+      },
+
+      /**
+       * Toggle the completion status of a todo item.
+       * Rolls back on save failure.
+       * @param {string} id - The todo item id
+       * @returns {boolean} true on success, false on failure
+       */
+      toggleComplete(id) {
+        const item = this.items.find(function(i) { return i.id === id; });
+        if (!item) return false;
+
+        item.completed = !item.completed;
+
+        if (!this.save()) {
+          // Roll back: invert back
+          item.completed = !item.completed;
+          return false;
+        }
+
+        return true;
+      },
+
+      /**
+       * Remove a todo item by id.
+       * Rolls back on save failure (restores item at original index).
+       * @param {string} id - The todo item id
+       * @returns {boolean} true on success, false on failure
+       */
+      remove(id) {
+        const index = this.items.findIndex(function(i) { return i.id === id; });
+        if (index === -1) return false;
+
+        const removed = this.items.splice(index, 1)[0];
+
+        if (!this.save()) {
+          // Roll back: restore item at original index
+          this.items.splice(index, 0, removed);
+          return false;
+        }
+
+        return true;
+      }
+    };
+
+    // ========== View Layer ==========
+
+    const TodoView = {
+      /** Tracks which todo item is currently in edit mode (null if none) */
+      editingId: null,
+
+      /**
+       * Render the full todo list from the items array.
+       * Clears the container and re-renders all items in order.
+       * @param {Array} items - Array of TodoItem objects
+       */
+      renderList(items) {
+        const list = document.getElementById('todo-list');
+        list.innerHTML = '';
+        for (let i = 0; i < items.length; i++) {
+          list.appendChild(this.renderItem(items[i]));
+        }
+      },
+
+      /**
+       * Render a single todo item as an <li> element.
+       * @param {Object} item - A TodoItem object
+       * @returns {HTMLElement} The constructed <li> element
+       */
+      renderItem(item) {
+        const li = document.createElement('li');
+        li.setAttribute('data-id', item.id);
+        if (item.completed) {
+          li.classList.add('completed');
+        }
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = item.completed;
+        checkbox.classList.add('todo-checkbox');
+
+        const title = document.createElement('span');
+        title.classList.add('todo-title');
+        title.textContent = item.title;
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.classList.add('delete-btn');
+        deleteBtn.textContent = '\u00D7';
+        deleteBtn.setAttribute('aria-label', 'Delete todo');
+
+        li.appendChild(checkbox);
+        li.appendChild(title);
+        li.appendChild(deleteBtn);
+
+        return li;
+      },
+
+      /**
+       * Enter edit mode for a specific todo item.
+       * Replaces the title label with an editable input pre-filled with the current title.
+       * @param {string} id - The todo item id
+       */
+      enterEditMode(id) {
+        const li = document.querySelector('[data-id="' + id + '"]');
+        if (!li) return;
+
+        const titleSpan = li.querySelector('.todo-title');
+        if (!titleSpan) return;
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.classList.add('edit-input');
+        input.value = titleSpan.textContent;
+        input.setAttribute('data-original', titleSpan.textContent);
+
+        titleSpan.style.display = 'none';
+        li.insertBefore(input, titleSpan.nextSibling);
+        input.focus();
+        input.select();
+
+        this.editingId = id;
+      },
+
+      /**
+       * Exit edit mode for a specific todo item.
+       * Restores the title label display, updating title if newTitle is provided.
+       * @param {string} id - The todo item id
+       * @param {string} [newTitle] - Optional new title to display
+       */
+      exitEditMode(id, newTitle) {
+        const li = document.querySelector('[data-id="' + id + '"]');
+        if (!li) return;
+
+        const input = li.querySelector('.edit-input');
+        const titleSpan = li.querySelector('.todo-title');
+        if (!titleSpan) return;
+
+        if (newTitle !== undefined) {
+          titleSpan.textContent = newTitle;
+        }
+
+        titleSpan.style.display = '';
+        if (input) {
+          input.remove();
+        }
+
+        this.editingId = null;
+      },
+
+      /**
+       * Show an error message to the user.
+       * Auto-dismisses after 5 seconds or on manual dismiss.
+       * @param {string} message - The error message text
+       */
+      showError(message) {
+        const errorArea = document.getElementById('error-area');
+
+        const errorDiv = document.createElement('div');
+        errorDiv.classList.add('error-message');
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = message;
+
+        const dismissBtn = document.createElement('button');
+        dismissBtn.classList.add('dismiss-btn');
+        dismissBtn.textContent = '\u00D7';
+        dismissBtn.setAttribute('aria-label', 'Dismiss error');
+        dismissBtn.addEventListener('click', function() {
+          errorDiv.remove();
+        });
+
+        errorDiv.appendChild(textSpan);
+        errorDiv.appendChild(dismissBtn);
+        errorArea.appendChild(errorDiv);
+
+        setTimeout(function() {
+          if (errorDiv.parentNode) {
+            errorDiv.remove();
+          }
+        }, 5000);
+      },
+
+      /**
+       * Clear the input field and return focus to it.
+       */
+      clearInput() {
+        const input = document.getElementById('todo-input');
+        input.value = '';
+        input.focus();
+      },
+
+      /**
+       * Update the visual completion state of an item.
+       * @param {string} id - The todo item id
+       * @param {boolean} completed - The new completion state
+       */
+      updateCompletionState(id, completed) {
+        const li = document.querySelector('[data-id="' + id + '"]');
+        if (!li) return;
+
+        const checkbox = li.querySelector('input[type="checkbox"]');
+        if (checkbox) {
+          checkbox.checked = completed;
+        }
+
+        if (completed) {
+          li.classList.add('completed');
+        } else {
+          li.classList.remove('completed');
+        }
+      }
+    };
+
+    // ========== Controller Layer ==========
+
+    const TodoController = {
+      /** Track the id of the item currently in edit mode */
+      editingId: null,
+
+      /**
+       * Initialize the app: load data, render list, bind events.
+       */
+      init() {
+        TodoStore.load();
+        TodoView.renderList(TodoStore.items);
+        this.bindEvents();
+      },
+
+      /**
+       * Bind all event listeners.
+       */
+      bindEvents() {
+        const self = this;
+
+        // Form submission for adding todos
+        const form = document.getElementById('todo-form');
+        form.addEventListener('submit', function(event) {
+          self.handleAdd(event);
+        });
+
+        // Event delegation on the todo list container
+        const list = document.getElementById('todo-list');
+
+        list.addEventListener('click', function(event) {
+          const target = event.target;
+          const li = target.closest('li[data-id]');
+          if (!li) return;
+          const id = li.getAttribute('data-id');
+
+          // Checkbox toggle
+          if (target.type === 'checkbox') {
+            self.handleToggle(id);
+          }
+
+          // Delete button
+          if (target.classList.contains('delete-btn')) {
+            self.handleDelete(id);
+          }
+        });
+
+        // Double-click to enter edit mode
+        list.addEventListener('dblclick', function(event) {
+          const target = event.target;
+          if (target.classList.contains('todo-title')) {
+            const li = target.closest('li[data-id]');
+            if (!li) return;
+            const id = li.getAttribute('data-id');
+            self.handleEditStart(id);
+          }
+        });
+
+        // Keyboard events for edit mode (Enter to confirm, Escape to cancel)
+        list.addEventListener('keydown', function(event) {
+          const target = event.target;
+          if (!target.classList.contains('edit-input')) return;
+
+          const li = target.closest('li[data-id]');
+          if (!li) return;
+          const id = li.getAttribute('data-id');
+
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            self.handleEditConfirm(id, target.value);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            self.handleEditCancel(id);
+          }
+        });
+
+        // Blur to confirm edit
+        list.addEventListener('focusout', function(event) {
+          const target = event.target;
+          if (!target.classList.contains('edit-input')) return;
+
+          const li = target.closest('li[data-id]');
+          if (!li) return;
+          const id = li.getAttribute('data-id');
+
+          // Small delay to allow Escape key to fire before blur
+          setTimeout(function() {
+            // Only confirm if still in edit mode for this item
+            if (self.editingId === id) {
+              self.handleEditConfirm(id, target.value);
+            }
+          }, 0);
+        });
+      },
+
+      /**
+       * Handle form submission for adding a new todo.
+       * @param {Event} event - The submit event
+       */
+      handleAdd(event) {
+        event.preventDefault();
+        const input = document.getElementById('todo-input');
+        const title = input.value;
+
+        // Whitespace-only or empty: silently reject
+        if (title.trim().length === 0) {
+          input.focus();
+          return;
+        }
+
+        const item = TodoStore.add(title);
+        if (item) {
+          TodoView.renderList(TodoStore.items);
+          TodoView.clearInput();
+        } else {
+          TodoView.showError('Could not save — storage is full or unavailable.');
+        }
+      },
+
+      /**
+       * Handle double-click to enter edit mode.
+       * Enforces single-edit-at-a-time constraint.
+       * @param {string} id - The todo item id
+       */
+      handleEditStart(id) {
+        // If another item is being edited, confirm or cancel it first
+        if (this.editingId !== null && this.editingId !== id) {
+          const editingLi = document.querySelector('[data-id="' + this.editingId + '"]');
+          if (editingLi) {
+            const editInput = editingLi.querySelector('.edit-input');
+            if (editInput) {
+              this.handleEditConfirm(this.editingId, editInput.value);
+            }
+          }
+        }
+
+        this.editingId = id;
+        TodoView.enterEditMode(id);
+      },
+
+      /**
+       * Handle edit confirmation (Enter key or blur).
+       * @param {string} id - The todo item id
+       * @param {string} value - The new title value
+       */
+      handleEditConfirm(id, value) {
+        this.editingId = null;
+        const trimmed = value.trim();
+
+        if (trimmed.length === 0) {
+          // Empty/whitespace-only: cancel edit, restore original
+          TodoView.exitEditMode(id);
+          return;
+        }
+
+        const success = TodoStore.updateTitle(id, value);
+        if (success) {
+          // Find the updated title (truncated if needed)
+          const item = TodoStore.items.find(function(i) { return i.id === id; });
+          TodoView.exitEditMode(id, item ? item.title : trimmed);
+        } else {
+          TodoView.exitEditMode(id);
+          TodoView.showError('Could not save changes — storage is full or unavailable.');
+        }
+      },
+
+      /**
+       * Handle edit cancellation (Escape key).
+       * @param {string} id - The todo item id
+       */
+      handleEditCancel(id) {
+        this.editingId = null;
+        TodoView.exitEditMode(id);
+      },
+
+      /**
+       * Handle checkbox toggle.
+       * @param {string} id - The todo item id
+       */
+      handleToggle(id) {
+        const item = TodoStore.items.find(function(i) { return i.id === id; });
+        if (!item) return;
+
+        const previousState = item.completed;
+        const success = TodoStore.toggleComplete(id);
+
+        if (success) {
+          TodoView.updateCompletionState(id, item.completed);
+        } else {
+          // Revert the checkbox display
+          TodoView.updateCompletionState(id, previousState);
+          TodoView.showError('Could not save — storage is full or unavailable.');
+        }
+      },
+
+      /**
+       * Handle delete button click.
+       * @param {string} id - The todo item id
+       */
+      handleDelete(id) {
+        const success = TodoStore.remove(id);
+        if (success) {
+          TodoView.renderList(TodoStore.items);
+        } else {
+          TodoView.showError('Could not delete — storage is full or unavailable.');
+        }
+      }
+    };
+
+    // Initialize the app when DOM is ready
+    document.addEventListener('DOMContentLoaded', function() {
+      TodoController.init();
+    });
+  </script>
+</body>
+</html>
