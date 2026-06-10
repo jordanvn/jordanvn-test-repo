@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To-Do App</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+      background-color: #f5f5f5;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 500px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 24px;
+      font-size: 2rem;
+      color: #1a1a1a;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .input-group input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    .input-group input:focus {
+      border-color: #4a90d9;
+    }
+
+    .input-group button {
+      padding: 12px 20px;
+      background-color: #4a90d9;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .input-group button:hover {
+      background-color: #357abd;
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      justify-content: center;
+    }
+
+    .filters button {
+      padding: 6px 14px;
+      border: 1px solid #ddd;
+      background-color: white;
+      border-radius: 20px;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filters button:hover {
+      border-color: #4a90d9;
+      color: #4a90d9;
+    }
+
+    .filters button.active {
+      background-color: #4a90d9;
+      color: white;
+      border-color: #4a90d9;
+    }
+
+    .todo-list {
+      list-style: none;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: white;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .todo-item:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .todo-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      accent-color: #4a90d9;
+    }
+
+    .todo-item .text {
+      flex: 1;
+      font-size: 1rem;
+      word-break: break-word;
+    }
+
+    .todo-item.completed .text {
+      text-decoration: line-through;
+      color: #999;
+    }
+
+    .todo-item .delete-btn {
+      padding: 4px 8px;
+      background: none;
+      border: none;
+      color: #ccc;
+      font-size: 1.25rem;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: color 0.2s, background-color 0.2s;
+    }
+
+    .todo-item .delete-btn:hover {
+      color: #e74c3c;
+      background-color: #fdf0ef;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #999;
+      padding: 32px 0;
+      font-size: 0.95rem;
+    }
+
+    .stats {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 0.875rem;
+      color: #777;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>To-Do App</h1>
+
+    <div class="input-group">
+      <input type="text" id="todo-input" placeholder="What needs to be done?" aria-label="New to-do item">
+      <button id="add-btn">Add</button>
+    </div>
+
+    <div class="filters">
+      <button class="active" data-filter="all">All</button>
+      <button data-filter="active">Active</button>
+      <button data-filter="completed">Completed</button>
+    </div>
+
+    <ul class="todo-list" id="todo-list"></ul>
+
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <script>
+    (function() {
+      const STORAGE_KEY = 'todo-app-items';
+      let todos = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      let currentFilter = 'all';
+
+      const input = document.getElementById('todo-input');
+      const addBtn = document.getElementById('add-btn');
+      const todoList = document.getElementById('todo-list');
+      const stats = document.getElementById('stats');
+      const filterBtns = document.querySelectorAll('.filters button');
+
+      function generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+      }
+
+      function saveTodos() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      }
+
+      function addTodo() {
+        const text = input.value.trim();
+        if (!text) return;
+
+        todos.push({
+          id: generateId(),
+          text: text,
+          completed: false,
+          createdAt: Date.now()
+        });
+
+        input.value = '';
+        saveTodos();
+        render();
+        input.focus();
+      }
+
+      function toggleTodo(id) {
+        const todo = todos.find(t => t.id === id);
+        if (todo) {
+          todo.completed = !todo.completed;
+          saveTodos();
+          render();
+        }
+      }
+
+      function deleteTodo(id) {
+        todos = todos.filter(t => t.id !== id);
+        saveTodos();
+        render();
+      }
+
+      function getFilteredTodos() {
+        switch (currentFilter) {
+          case 'active':
+            return todos.filter(t => !t.completed);
+          case 'completed':
+            return todos.filter(t => t.completed);
+          default:
+            return todos;
+        }
+      }
+
+      function render() {
+        const filtered = getFilteredTodos();
+        todoList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const emptyMsg = document.createElement('li');
+          emptyMsg.className = 'empty-state';
+          if (todos.length === 0) {
+            emptyMsg.textContent = 'No to-dos yet. Add one above!';
+          } else {
+            emptyMsg.textContent = 'No ' + currentFilter + ' to-dos.';
+          }
+          todoList.appendChild(emptyMsg);
+        } else {
+          filtered.forEach(todo => {
+            const li = document.createElement('li');
+            li.className = 'todo-item' + (todo.completed ? ' completed' : '');
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = todo.completed;
+            checkbox.addEventListener('change', () => toggleTodo(todo.id));
+
+            const span = document.createElement('span');
+            span.className = 'text';
+            span.textContent = todo.text;
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'delete-btn';
+            deleteBtn.innerHTML = '&times;';
+            deleteBtn.title = 'Delete';
+            deleteBtn.addEventListener('click', () => deleteTodo(todo.id));
+
+            li.appendChild(checkbox);
+            li.appendChild(span);
+            li.appendChild(deleteBtn);
+            todoList.appendChild(li);
+          });
+        }
+
+        const activeCount = todos.filter(t => !t.completed).length;
+        const completedCount = todos.filter(t => t.completed).length;
+        if (todos.length > 0) {
+          stats.textContent = activeCount + ' active, ' + completedCount + ' completed';
+        } else {
+          stats.textContent = '';
+        }
+      }
+
+      // Event listeners
+      addBtn.addEventListener('click', addTodo);
+
+      input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          addTodo();
+        }
+      });
+
+      filterBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+          currentFilter = this.dataset.filter;
+          filterBtns.forEach(b => b.classList.remove('active'));
+          this.classList.add('active');
+          render();
+        });
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>
