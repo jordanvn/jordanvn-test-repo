@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To Do</title>
+  <meta name="description" content="A small dependency-free to-do list app.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app__header">
+      <h1 class="app__title">To Do</h1>
+      <p class="app__subtitle">Saved in this browser. No account, no server.</p>
+    </header>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <label class="visually-hidden" for="new-todo">What needs doing?</label>
+      <input
+        class="composer__input"
+        id="new-todo"
+        type="text"
+        placeholder="What needs doing?"
+        maxlength="200"
+        required
+      >
+      <button class="composer__submit" type="submit">Add</button>
+    </form>
+
+    <div class="toolbar" role="group" aria-label="Filter tasks">
+      <button class="filter" type="button" data-filter="all" aria-pressed="true">All</button>
+      <button class="filter" type="button" data-filter="active" aria-pressed="false">Active</button>
+      <button class="filter" type="button" data-filter="completed" aria-pressed="false">Completed</button>
+    </div>
+
+    <ul class="list" id="list"></ul>
+
+    <p class="empty" id="empty" hidden></p>
+
+    <footer class="app__footer" id="footer" hidden>
+      <span class="count" id="count" aria-live="polite"></span>
+      <button class="link-button" type="button" id="clear-completed" hidden>Clear completed</button>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
